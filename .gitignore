@@ -8,6 +8,8 @@ venv/
 .venv/
 env/
 *.log
+*.png
+*.jpg
 
 # Environment variables and secrets
 .env
