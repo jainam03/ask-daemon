@@ -5,8 +5,11 @@ from agent import stream_reply, reset_memory
 app = FastAPI()
 
 @app.get("/ask")
-def ask_endpoint(prompt: str):
-    return StreamingResponse(stream_reply(prompt), media_type="text/plain; charset=utf-8")
+def ask_endpoint(prompt: str, cwd: str = ""):
+    return StreamingResponse(
+        stream_reply(prompt, cwd=cwd or None),
+        media_type="text/plain; charset=utf-8",
+    )
 
 @app.post("/reset")
 def reset_endpoint():
