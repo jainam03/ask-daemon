@@ -1,6 +1,6 @@
 # ask-daemon
 
-A lightweight, streaming command-line AI assistant that runs locally on your computer. Query Gemini directly from your terminal with `ask`, keep recent conversation context in memory, search the web, save notes, and summarize local text files—without opening a browser or paying Python's startup overhead on every prompt.
+A lightweight, streaming command-line AI assistant that runs locally on your computer. Query Gemini directly from your terminal with `ask`, automatically detect the host OS, work with files in your current directory (text, PDFs, images, audio), search the web, save notes, and keep recent conversation context in memory—without opening a browser or paying Python's startup overhead on every prompt.
 
 > **New to this?** You do not need Git or programming experience. Choose the instructions for your computer below. You will install Python once, create a Google Gemini API key, and copy a few commands into your terminal.
 
@@ -123,7 +123,7 @@ GEMINI_API_KEY=paste_your_key_here
 
 ## 4. Set up the `ask` and `ask-reset` terminal commands (all platforms)
 
-Instead of manually starting a server window every time you boot your computer, add two small shell functions so typing `ask "your question"` from **any** folder automatically wakes `ask-daemon` silently in the background if it isn't already running, and streams the answer straight to your terminal.
+Add two small shell functions so typing `ask "your question"` from **any** folder sends your current directory (`cwd`), automatically wakes `ask-daemon` silently in the background if it isn't running yet, and streams the answer straight to your terminal.
 
 ### Windows (PowerShell)
 
@@ -136,12 +136,13 @@ Instead of manually starting a server window every time you boot your computer, 
    ```powershell
    function ask {
        $text = $args -join " "
+       $cwd = (Get-Location).Path
        $url = "[http://127.0.0.1:8000/ask](http://127.0.0.1:8000/ask)"
        $projectDir = "C:\Path\To\ask-daemon"
        $uvicornExe = Join-Path $projectDir ".venv\Scripts\uvicorn.exe"
 
        # Stream immediately if the background daemon is already running
-       curl.exe -sN -f -G $url --data-urlencode "prompt=$text"
+       curl.exe -sN -f -G $url --data-urlencode "prompt=$text" --data-urlencode "cwd=$cwd"
 
        # Otherwise, start the daemon silently in the background and retry
        if ($LASTEXITCODE -ne 0) {
@@ -152,7 +153,7 @@ Instead of manually starting a server window every time you boot your computer, 
 
            for ($i = 0; $i -lt 10; $i++) {
                Start-Sleep -Milliseconds 500
-               curl.exe -sN -f -G $url --data-urlencode "prompt=$text"
+               curl.exe -sN -f -G $url --data-urlencode "prompt=$text" --data-urlencode "cwd=$cwd"
                if ($LASTEXITCODE -eq 0) { return }
            }
            Write-Host "Could not reach ask-daemon."
@@ -170,32 +171,36 @@ Instead of manually starting a server window every time you boot your computer, 
 
 1. Open your shell configuration file (`~/.zshrc` on macOS, or `~/.bashrc` / `~/.zshrc` on Linux):
    ```bash
-   nano ~/.zshrc
+   nano ~/.bashrc
    ```
-   *(Use `nano ~/.bashrc` if your Linux terminal uses `bash`.)*
+   *(Use `nano ~/.zshrc` on macOS or if your Linux shell uses `zsh`.)*
 2. Add the following functions, replacing `/path/to/ask-daemon` with the actual folder path where you extracted `ask-daemon`:
    ```bash
    ask() {
        local text="$*"
+       local cwd="$PWD"
        local url="[http://127.0.0.1:8000/ask](http://127.0.0.1:8000/ask)"
        local project_dir="/path/to/ask-daemon"
        local uvicorn_bin="$project_dir/.venv/bin/uvicorn"
 
        # Stream immediately if the background daemon is already running
-       curl -sN -f -G "$url" --data-urlencode "prompt=$text"
+       curl -sN -f -G "$url" --data-urlencode "prompt=$text" --data-urlencode "cwd=$cwd"
 
-       # Otherwise, start the daemon silently in the background and retry
+       # Otherwise, detach and start the daemon silently in the background and retry
        if [ $? -ne 0 ]; then
-           (cd "$project_dir" && nohup "$uvicorn_bin" local_server:app --host 127.0.0.1 --port 8000 >/dev/null 2>&1 &)
+           (
+               cd "$project_dir" || exit 1
+               setsid "$uvicorn_bin" local_server:app --host 127.0.0.1 --port 8000 >"$project_dir/daemon.log" 2>&1 < /dev/null &
+           )
 
            for _ in $(seq 1 10); do
                sleep 0.5
-               curl -sN -f -G "$url" --data-urlencode "prompt=$text"
+               curl -sN -f -G "$url" --data-urlencode "prompt=$text" --data-urlencode "cwd=$cwd"
                if [ $? -eq 0 ]; then
                    return 0
                fi
            done
-           echo "Could not reach ask-daemon."
+           echo "Could not reach ask-daemon. Check $project_dir/daemon.log"
        fi
    }
 
@@ -206,9 +211,9 @@ Instead of manually starting a server window every time you boot your computer, 
    ```
 3. Save and reload your shell configuration:
    ```bash
-   source ~/.zshrc
+   source ~/.bashrc
    ```
-   *(Or `source ~/.bashrc` if using `bash`.)*
+   *(Or `source ~/.zshrc` if using `zsh`.)*
 
 ---
 
@@ -221,6 +226,14 @@ Open any terminal window and run `ask` from anywhere:
   ask "hey there"
   ask "what did I just say?"
   ```
+- **Work with files in your current folder (`cd` into any folder first):**
+  ```bash
+  cd /path/to/your/folder
+  ask "what files are in this folder?"
+  ask "analyze notes.txt and summarize the key points"
+  ask "review resume.pdf and suggest improvements"
+  ```
+  `ask-daemon` automatically detects your host OS (Windows, macOS, or Linux), resolves relative filenames against the folder you are currently in, lists directories when asked, and reads plain-text files as well as PDFs, images, and audio files via Gemini.
 - **Live web search:**
   ```bash
   ask "search for today's top tech headlines"
@@ -230,15 +243,6 @@ Open any terminal window and run `ask` from anywhere:
   ask "save a note: review project roadmap before Friday"
   ask "read my saved notes"
   ```
-- **Summarize a local text file:**
-  - **Windows:**
-    ```powershell
-    ask "summarize C:\Users\YourName\Documents\my-file.txt"
-    ```
-  - **macOS / Linux:**
-    ```bash
-    ask "summarize /Users/yourname/Documents/my-file.txt"
-    ```
 - **Clear conversation history (keeps your saved notes):**
   ```bash
   ask-reset
@@ -252,7 +256,8 @@ Open any terminal window and run `ask` from anywhere:
 
 - **Conversation history** is saved locally in `history.json` inside the `ask-daemon` folder.
 - **Saved notes** are stored locally in `my_notes.txt` inside the `ask-daemon` folder.
-- **External services:** Questions and any file text you ask the assistant to read are sent to Google's Gemini API to generate responses, and web searches are sent to DuckDuckGo. Avoid passing sensitive credentials, financial records, or confidential files.
+- **Daemon log (macOS/Linux):** Background startup output and errors are written to `daemon.log` inside the `ask-daemon` folder.
+- **External services:** Questions and any file contents you ask the assistant to inspect are sent to Google's Gemini API to generate responses, and web searches are sent to DuckDuckGo. Avoid passing sensitive credentials, financial records, or confidential files.
 
 ---
 
@@ -275,6 +280,6 @@ The next time you run `ask`, it will automatically start back up with your lates
 
 ## Troubleshooting
 
-- **`Could not reach ask-daemon.`:** Verify that `$projectDir` / `project_dir` in your shell profile matches the exact folder path, `.env` exists in the project root with a valid `GEMINI_API_KEY`, and port `8000` is not occupied by another app.
+- **`Could not reach ask-daemon.`:** Verify that `$projectDir` / `project_dir` in your shell profile matches the exact folder path, `.venv` is installed in the project folder, `.env` exists in the project root with a valid `GEMINI_API_KEY`, and port `8000` is not occupied by another app. On macOS/Linux, inspect `daemon.log` in the project folder for startup errors.
 - **`No module named ...`:** Re-run the package installation commands from Step 2 inside the `ask-daemon` folder, then restart the background daemon.
 - **Gemini is temporarily overloaded (`503`):** `ask-daemon` automatically falls back to its secondary model when the primary model is busy. If both are busy, wait a minute and retry.
