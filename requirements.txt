@@ -1,0 +1,5 @@
+ddgs
+fastapi
+google-genai
+python-dotenv
+uvicorn

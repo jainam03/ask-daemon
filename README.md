@@ -24,6 +24,7 @@ If you are viewing this project on GitHub, choose **Code** and then **Download Z
 ## 2. Install Python and packages (choose your platform)
 
 Follow the steps for **one** platform. Run each command inside the extracted `ask-daemon` folder.
+The package installation commands use the project's [`requirements.txt`](./requirements.txt), so all platforms install the same dependencies.
 
 ### Windows
 
@@ -48,7 +49,7 @@ py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
 ```
 ```powershell
-.\.venv\Scripts\python.exe -m pip install google-genai fastapi uvicorn python-dotenv ddgs
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
 ### macOS
@@ -72,7 +73,7 @@ python3 -m venv .venv
 ./.venv/bin/python -m pip install --upgrade pip
 ```
 ```bash
-./.venv/bin/python -m pip install google-genai fastapi uvicorn python-dotenv ddgs
+./.venv/bin/python -m pip install -r requirements.txt
 ```
 
 ### Linux
@@ -100,7 +101,7 @@ python3 -m venv .venv
 ./.venv/bin/python -m pip install --upgrade pip
 ```
 ```bash
-./.venv/bin/python -m pip install google-genai fastapi uvicorn python-dotenv ddgs
+./.venv/bin/python -m pip install -r requirements.txt
 ```
 
 ---
@@ -137,7 +138,7 @@ Add two small shell functions so typing `ask "your question"` from **any** folde
    function ask {
        $text = $args -join " "
        $cwd = (Get-Location).Path
-       $url = "[http://127.0.0.1:8000/ask](http://127.0.0.1:8000/ask)"
+       $url = "http://127.0.0.1:8000/ask"
        $projectDir = "C:\Path\To\ask-daemon"
        $uvicornExe = Join-Path $projectDir ".venv\Scripts\uvicorn.exe"
 
@@ -161,7 +162,7 @@ Add two small shell functions so typing `ask "your question"` from **any** folde
    }
 
    function ask-reset {
-       curl.exe -s -X POST "[http://127.0.0.1:8000/reset](http://127.0.0.1:8000/reset)" | Out-Null
+       curl.exe -s -X POST "http://127.0.0.1:8000/reset" | Out-Null
        Write-Host "ask-daemon memory cleared."
    }
    ```
@@ -179,7 +180,7 @@ Add two small shell functions so typing `ask "your question"` from **any** folde
    ask() {
        local text="$*"
        local cwd="$PWD"
-       local url="[http://127.0.0.1:8000/ask](http://127.0.0.1:8000/ask)"
+       local url="http://127.0.0.1:8000/ask"
        local project_dir="/path/to/ask-daemon"
        local uvicorn_bin="$project_dir/.venv/bin/uvicorn"
 
@@ -205,7 +206,7 @@ Add two small shell functions so typing `ask "your question"` from **any** folde
    }
 
    ask-reset() {
-       curl -s -X POST "[http://127.0.0.1:8000/reset](http://127.0.0.1:8000/reset)" >/dev/null
+       curl -s -X POST "http://127.0.0.1:8000/reset" >/dev/null
        echo "ask-daemon memory cleared."
    }
    ```
@@ -247,6 +248,8 @@ Open any terminal window and run `ask` from anywhere:
   ```bash
   ask-reset
   ```
+
+Responses in the terminal include lightweight ANSI formatting for headings, lists, bold text, links, and fenced code blocks. To receive unformatted text instead from the API, add `&plain=true` to `/ask` (for example, `http://127.0.0.1:8000/ask?prompt=hello&plain=true`).
 
 > **Optional browser UI:** While the daemon is running in the background, you can also open `http://127.0.0.1:8000/docs` in your browser to test `/ask` and `/reset` visually.
 
