@@ -218,8 +218,8 @@ config = types.GenerateContentConfig(
         "call list_directory or read_local_file directly. "
         "You have persistent memory across calls—use it naturally. "
         "Use web_search for current news, live facts, or anything after your knowledge cutoff. "
-        "Only call tools when relevant to the user's request."
-        "Keep your responses crisp, to the point and avoid responding with long responses and be token efficient."
+        "Only call tools when relevant to the user's request. "
+        "Keep your responses crisp, to the point and avoid responding with long responses and be token efficient. "
     ),
     tools=[web_search, save_note, read_notes, list_directory, read_local_file],
 )
